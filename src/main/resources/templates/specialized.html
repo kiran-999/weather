@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Specialized Forecasts - Weather App</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .tab-button.active { background-color: rgba(59, 130, 246, 0.8); }
+        .data-card { transition: all 0.3s ease; }
+        .data-card:hover { transform: translateY(-2px); }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-400 via-purple-500 to-pink-500 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg border-b border-white border-opacity-20">
+        <div class="container mx-auto px-4 py-3">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center space-x-4">
+                    <h1 class="text-2xl font-bold text-white">✈️ Specialized Forecasts</h1>
+                </div>
+                <div class="flex space-x-4">
+                    <a href="/dashboard" class="text-white hover:text-blue-200 transition-colors">
+                        <i class="fas fa-home mr-2"></i>Dashboard
+                    </a>
+                    <a href="/radar" class="text-white hover:text-blue-200 transition-colors">
+                        <i class="fas fa-map mr-2"></i>Radar
+                    </a>
+                    <a href="/extended-forecast" class="text-white hover:text-blue-200 transition-colors">
+                        <i class="fas fa-calendar mr-2"></i>Extended Forecast
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 py-6">
+        <!-- Location Input -->
+        <div class="mb-6 bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-4">
+            <div class="flex items-center space-x-4">
+                <label class="text-white font-medium">Location:</label>
+                <input type="text" id="location-input" placeholder="Enter airport code, port, or farm location" 
+                       class="flex-1 px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <button id="search-btn" class="bg-blue-500 hover:bg-blue-600 text-white px-6 py-2 rounded-lg transition-colors">
+                    <i class="fas fa-search mr-2"></i>Search
+                </button>
+            </div>
+        </div>
+
+        <!-- Tab Navigation -->
+        <div class="mb-6">
+            <div class="flex flex-wrap bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-2">
+                <button class="tab-button active flex-1 py-3 px-4 text-white font-medium rounded-lg transition-colors" data-tab="aviation">
+                    <i class="fas fa-plane mr-2"></i>Aviation Weather
+                </button>
+                <button class="tab-button flex-1 py-3 px-4 text-white font-medium rounded-lg transition-colors" data-tab="marine">
+                    <i class="fas fa-ship mr-2"></i>Marine Weather
+                </button>
+                <button class="tab-button flex-1 py-3 px-4 text-white font-medium rounded-lg transition-colors" data-tab="agricultural">
+                    <i class="fas fa-seedling mr-2"></i>Agricultural Weather
+                </button>
+            </div>
+        </div>
+
+        <!-- Aviation Weather Tab -->
+        <div id="aviation" class="tab-content active">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <!-- METAR/TAF Reports -->
+                <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6">
+                    <h3 class="text-lg font-semibold text-white mb-4">📡 METAR & TAF Reports</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <h4 class="text-sm font-medium text-white mb-2">Current METAR:</h4>
+                            <div id="metar-report" class="bg-black bg-opacity-30 rounded p-3 text-green-300 font-mono text-sm">
+                                Loading METAR data...
+                            </div>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-medium text-white mb-2">Terminal Area Forecast (TAF):</h4>
+                            <div id="taf-report" class="bg-black bg-opacity-30 rounded p-3 text-green-300 font-mono text-sm">
+                                Loading TAF data...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Flight Conditions -->
+                <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6">
+                    <h3 class="text-lg font-semibold text-white mb-4">🛩️ Flight Conditions</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="data-card bg-white bg-opacity-10 rounded-lg p-4 text-center">
+                            <div class="text-2xl mb-2">☁️</div>
+                            <div class="text-sm text-white opacity-80">Cloud Ceiling</div>
+                            <div id="cloud-ceiling" class="text-lg font-semibold text-white">--</div>
+                        </div>
+                        <div class="data-card bg-white bg-opacity-10 rounded-lg p-4 text-center">
+                            <div class="text-2xl mb-2">👁️</div>
+                            <div class="text-sm text-white opacity-80">Visibility</div>
+                            <div id="visibility" class="text-lg font-semibold text-white">--</div>
+                        </div>
+                        <div class="data-card bg-white bg-opacity-10 rounded-lg p-4 text-center">
+                            <div class="text-2xl mb-2">🌪️</div>
+                            <div class="text-sm text-white opacity-80">Turbulence</div>
+                            <div id="turbulence" class="text-lg font-semibold text-white">--</div>
+                        </div>
+                        <div class="data-card bg-white bg-opacity-10 rounded-lg p-4 text-center">
+                            <div class="text-2xl mb-2">🧊</div>
+                            <div class="text-sm text-white opacity-80">Icing Risk</div>
+                            <div id="icing" class="text-lg font-semibold text-white">--</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Aviation Warnings -->
+            <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6">
+                <h3 class="text-lg font-semibold text-white mb-4">⚠️ Aviation Warnings & NOTAMs</h3>
+                <div id="aviation-warnings" class="space-y-3">
+                    <!-- Warnings will be populated here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Marine Weather Tab -->
+        <div id="marine" class="tab-content">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <!-- Wave & Sea Conditions -->
+                <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6">
+                    <h3 class="text-lg font-semibold text-white mb-4">🌊 Wave & Sea Conditions</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="data-card bg-white bg-opacity-10 rounded-lg p-4 text-center">
+                            <div class="text-2xl mb-2">🌊</div>
+                            <div class="text-sm text-white opacity-80">Wave Height</div>
+                            <div id="wave-height" class="text-lg font-semibold text-white">--</div>
+                        </div>
+                        <div class="data-card bg-white bg-opacity-10 rounded-lg p-4 text-center">
+                            <div class="text-2xl mb-2">⏱️</div>
+                            <div class="text-sm text-white opacity-80">Wave Period</div>
+                            <div id="wave-period" class="text-lg font-semibold text-white">--</div>
+                        </div>
+                        <div class="data-card bg-white bg-opacity-10 rounded-lg p-4 text-center">
+                            <div class="text-2xl mb-2">🧭</div>
+                            <div class="text-sm text-white opacity-80">Swell Direction</div>
+                            <div id="swell-direction" class="text-lg font-semibold text-white">--</div>
+                        </div>
+                        <div class="data-card bg-white bg-opacity-10 rounded-lg p-4 text-center">
+                            <div class="text-2xl mb-2">🌡️</div>
+                            <div class="text-sm text-white opacity-80">Sea Surface Temp</div>
+                            <div id="sea-temp" class="text-lg font-semibold text-white">--</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tidal Information -->
+                <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6">
+                    <h3 class="text-lg font-semibold text-white mb-4">🌙 Tidal Information</h3>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center">
+                            <span class="text-white">Current Tide:</span>
+                            <span id="current-tide" class="text-white font-semibold">--</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-white">Tide Height:</span>
+                            <span id="tide-height" class="text-white font-semibold">--</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-white">Next High Tide:</span>
+                            <span id="next-high-tide" class="text-white font-semibold">--</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-white">Next Low Tide:</span>
+                            <span id="next-low-tide" class="text-white font-semibold">--</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Marine Warnings -->
+            <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6">
+                <h3 class="text-lg font-semibold text-white mb-4">⚠️ Marine Warnings</h3>
+                <div id="marine-warnings" class="space-y-3">
+                    <!-- Marine warnings will be populated here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Agricultural Weather Tab -->
+        <div id="agricultural" class="tab-content">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <!-- Soil Conditions -->
+                <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6">
+                    <h3 class="text-lg font-semibold text-white mb-4">🌱 Soil Conditions</h3>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center">
+                            <span class="text-white">Surface Temperature:</span>
+                            <span id="soil-temp-surface" class="text-white font-semibold">--</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-white">10cm Depth:</span>
+                            <span id="soil-temp-10cm" class="text-white font-semibold">--</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-white">50cm Depth:</span>
+                            <span id="soil-temp-50cm" class="text-white font-semibold">--</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-white">Soil Moisture:</span>
+                            <span id="soil-moisture" class="text-white font-semibold">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Growing Conditions -->
+                <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6">
+                    <h3 class="text-lg font-semibold text-white mb-4">🌾 Growing Conditions</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="data-card bg-white bg-opacity-10 rounded-lg p-4 text-center">
+                            <div class="text-2xl mb-2">📈</div>
+                            <div class="text-sm text-white opacity-80">Growing Degree Days</div>
+                            <div id="growing-degree-days" class="text-lg font-semibold text-white">--</div>
+                        </div>
+                        <div class="data-card bg-white bg-opacity-10 rounded-lg p-4 text-center">
+                            <div class="text-2xl mb-2">💧</div>
+                            <div class="text-sm text-white opacity-80">Evapotranspiration</div>
+                            <div id="evapotranspiration" class="text-lg font-semibold text-white">--</div>
+                        </div>
+                        <div class="data-card bg-white bg-opacity-10 rounded-lg p-4 text-center">
+                            <div class="text-2xl mb-2">❄️</div>
+                            <div class="text-sm text-white opacity-80">Frost Risk</div>
+                            <div id="frost-risk" class="text-lg font-semibold text-white">--</div>
+                        </div>
+                        <div class="data-card bg-white bg-opacity-10 rounded-lg p-4 text-center">
+                            <div class="text-2xl mb-2">☀️</div>
+                            <div class="text-sm text-white opacity-80">Solar Radiation</div>
+                            <div id="solar-radiation" class="text-lg font-semibold text-white">--</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Agricultural Recommendations -->
+            <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6">
+                <h3 class="text-lg font-semibold text-white mb-4">💡 Agricultural Recommendations</h3>
+                <div id="agricultural-recommendations" class="space-y-3">
+                    <!-- Recommendations will be populated here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentLocation = 'KJFK'; // Default airport code
+
+        // Tab switching functionality
+        document.querySelectorAll('.tab-button').forEach(button => {
+            button.addEventListener('click', function() {
+                const tabId = this.getAttribute('data-tab');
+                
+                // Remove active class from all tabs and buttons
+                document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+                
+                // Add active class to clicked button and corresponding content
+                this.classList.add('active');
+                document.getElementById(tabId).classList.add('active');
+                
+                // Load data for the selected tab
+                loadTabData(tabId);
+            });
+        });
+
+        // Search functionality
+        document.getElementById('search-btn').addEventListener('click', function() {
+            const location = document.getElementById('location-input').value;
+            if (location) {
+                currentLocation = location;
+                const activeTab = document.querySelector('.tab-content.active').id;
+                loadTabData(activeTab);
+            }
+        });
+
+        // Load data for specific tab
+        function loadTabData(tabType) {
+            switch(tabType) {
+                case 'aviation':
+                    loadAviationData();
+                    break;
+                case 'marine':
+                    loadMarineData();
+                    break;
+                case 'agricultural':
+                    loadAgriculturalData();
+                    break;
+            }
+        }
+
+        // Load aviation weather data
+        function loadAviationData() {
+            // Mock METAR data
+            const metarData = `METAR ${currentLocation} ${getCurrentTimeCode()}Z 24016G24KT 10SM FEW250 M04/M17 A3034 RMK AO2 SLP285`;
+            const tafData = `TAF ${currentLocation} ${getCurrentTimeCode()}Z ${getForecastPeriod()} 24016G22KT P6SM FEW250`;
+            
+            document.getElementById('metar-report').textContent = metarData;
+            document.getElementById('taf-report').textContent = tafData;
+            
+            // Mock flight conditions
+            document.getElementById('cloud-ceiling').textContent = `${Math.round(1000 + Math.random() * 9000)} ft`;
+            document.getElementById('visibility').textContent = `${(5 + Math.random() * 15).toFixed(1)} km`;
+            
+            const turbulenceLevels = ['None', 'Light', 'Moderate', 'Severe'];
+            const icingLevels = ['None', 'Trace', 'Light', 'Moderate'];
+            
+            document.getElementById('turbulence').textContent = turbulenceLevels[Math.floor(Math.random() * turbulenceLevels.length)];
+            document.getElementById('icing').textContent = icingLevels[Math.floor(Math.random() * icingLevels.length)];
+            
+            // Mock aviation warnings
+            const warnings = [
+                { type: 'info', message: 'Low visibility due to fog expected between 06:00-09:00 UTC' },
+                { type: 'warning', message: 'Moderate turbulence reported by aircraft at FL350' },
+                { type: 'info', message: 'Runway 24L closed for maintenance until 14:00 UTC' }
+            ];
+            
+            displayWarnings('aviation-warnings', warnings);
+        }
+
+        // Load marine weather data
+        function loadMarineData() {
+            document.getElementById('wave-height').textContent = `${(1 + Math.random() * 4).toFixed(1)} m`;
+            document.getElementById('wave-period').textContent = `${(5 + Math.random() * 10).toFixed(1)} sec`;
+            
+            const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+            document.getElementById('swell-direction').textContent = directions[Math.floor(Math.random() * directions.length)];
+            document.getElementById('sea-temp').textContent = `${(15 + Math.random() * 15).toFixed(1)}°C`;
+            
+            // Tidal information
+            const tideDirection = Math.random() > 0.5 ? 'Rising' : 'Falling';
+            document.getElementById('current-tide').textContent = tideDirection;
+            document.getElementById('tide-height').textContent = `${(Math.random() * 3).toFixed(2)} m`;
+            
+            const now = new Date();
+            const nextHigh = new Date(now.getTime() + (Math.random() * 6 + 1) * 60 * 60 * 1000);
+            const nextLow = new Date(now.getTime() + (Math.random() * 6 + 7) * 60 * 60 * 1000);
+            
+            document.getElementById('next-high-tide').textContent = nextHigh.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            document.getElementById('next-low-tide').textContent = nextLow.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            
+            // Marine warnings
+            const marineWarnings = [
+                { type: 'warning', message: 'Small craft advisory in effect until 18:00 today' },
+                { type: 'info', message: 'High surf warning for exposed coastal areas' },
+                { type: 'caution', message: 'Strong rip currents possible near shore' }
+            ];
+            
+            displayWarnings('marine-warnings', marineWarnings);
+        }
+
+        // Load agricultural weather data
+        function loadAgriculturalData() {
+            document.getElementById('soil-temp-surface').textContent = `${(10 + Math.random() * 20).toFixed(1)}°C`;
+            document.getElementById('soil-temp-10cm').textContent = `${(12 + Math.random() * 18).toFixed(1)}°C`;
+            document.getElementById('soil-temp-50cm').textContent = `${(14 + Math.random() * 16).toFixed(1)}°C`;
+            document.getElementById('soil-moisture').textContent = `${(20 + Math.random() * 60).toFixed(0)}%`;
+            
+            document.getElementById('growing-degree-days').textContent = Math.round(Math.random() * 300);
+            document.getElementById('evapotranspiration').textContent = `${(2 + Math.random() * 6).toFixed(1)} mm/day`;
+            document.getElementById('frost-risk').textContent = `${Math.round(Math.random() * 100)}%`;
+            document.getElementById('solar-radiation').textContent = `${(10 + Math.random() * 25).toFixed(1)} MJ/m²`;
+            
+            // Agricultural recommendations
+            const recommendations = [
+                { type: 'success', message: 'Optimal conditions for planting corn - soil temperature above 10°C' },
+                { type: 'warning', message: 'Consider irrigation - soil moisture below optimal levels' },
+                { type: 'info', message: 'Good conditions for field work - low precipitation forecast' },
+                { type: 'caution', message: 'Monitor for frost risk in low-lying areas tonight' }
+            ];
+            
+            displayWarnings('agricultural-recommendations', recommendations);
+        }
+
+        // Display warnings/recommendations
+        function displayWarnings(containerId, warnings) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            
+            if (warnings.length === 0) {
+                container.innerHTML = '<div class="text-white opacity-80">No active warnings or recommendations</div>';
+                return;
+            }
+            
+            warnings.forEach(warning => {
+                const warningDiv = document.createElement('div');
+                const iconClass = getWarningIcon(warning.type);
+                const colorClass = getWarningColor(warning.type);
+                
+                warningDiv.className = `${colorClass} rounded-lg p-3 flex items-start space-x-3`;
+                warningDiv.innerHTML = `
+                    <i class="${iconClass} mt-1"></i>
+                    <span class="text-sm">${warning.message}</span>
+                `;
+                
+                container.appendChild(warningDiv);
+            });
+        }
+
+        function getWarningIcon(type) {
+            switch(type) {
+                case 'warning': return 'fas fa-exclamation-triangle';
+                case 'caution': return 'fas fa-exclamation-circle';
+                case 'success': return 'fas fa-check-circle';
+                default: return 'fas fa-info-circle';
+            }
+        }
+
+        function getWarningColor(type) {
+            switch(type) {
+                case 'warning': return 'bg-red-500 bg-opacity-80 text-white';
+                case 'caution': return 'bg-yellow-500 bg-opacity-80 text-black';
+                case 'success': return 'bg-green-500 bg-opacity-80 text-white';
+                default: return 'bg-blue-500 bg-opacity-80 text-white';
+            }
+        }
+
+        // Utility functions
+        function getCurrentTimeCode() {
+            const now = new Date();
+            const day = String(now.getUTCDate()).padStart(2, '0');
+            const hour = String(now.getUTCHours()).padStart(2, '0');
+            const minute = String(Math.floor(now.getUTCMinutes() / 10) * 10).padStart(2, '0');
+            return `${day}${hour}${minute}`;
+        }
+
+        function getForecastPeriod() {
+            const now = new Date();
+            const start = String(now.getUTCDate()).padStart(2, '0') + String(now.getUTCHours()).padStart(2, '0');
+            const end = String((now.getUTCDate() + 1) % 32).padStart(2, '0') + String(now.getUTCHours()).padStart(2, '0');
+            return `${start}/${end}`;
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('location-input').value = currentLocation;
+            loadAviationData(); // Load default tab data
+        });
+    </script>
+</body>
+</html>

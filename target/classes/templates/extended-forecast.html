@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Extended Forecast & Historical Data - Weather App</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .forecast-card { transition: all 0.3s ease; }
+        .forecast-card:hover { transform: translateY(-5px); }
+        .chart-container { position: relative; height: 300px; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-400 via-purple-500 to-pink-500 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg border-b border-white border-opacity-20">
+        <div class="container mx-auto px-4 py-3">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center space-x-4">
+                    <h1 class="text-2xl font-bold text-white">🗓️ Extended Forecast</h1>
+                </div>
+                <div class="flex space-x-4">
+                    <a href="/dashboard" class="text-white hover:text-blue-200 transition-colors">
+                        <i class="fas fa-home mr-2"></i>Dashboard
+                    </a>
+                    <a href="/radar" class="text-white hover:text-blue-200 transition-colors">
+                        <i class="fas fa-map mr-2"></i>Radar
+                    </a>
+                    <a href="/specialized" class="text-white hover:text-blue-200 transition-colors">
+                        <i class="fas fa-plane mr-2"></i>Specialized
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 py-6">
+        <!-- Forecast Controls -->
+        <div class="mb-6 bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-4">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center space-x-4">
+                    <label class="text-white font-medium">Location:</label>
+                    <input type="text" id="location-input" placeholder="Enter city name" 
+                           class="px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <button id="search-btn" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition-colors">
+                        <i class="fas fa-search"></i>
+                    </button>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <label class="text-white font-medium">Forecast Period:</label>
+                    <select id="forecast-period" class="px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="7">7 Days</option>
+                        <option value="10" selected>10 Days</option>
+                        <option value="14">14 Days</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Weather Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            <!-- Temperature Chart -->
+            <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6">
+                <h3 class="text-lg font-semibold text-white mb-4">🌡️ Temperature Trend</h3>
+                <div class="chart-container">
+                    <canvas id="temperature-chart"></canvas>
+                </div>
+            </div>
+
+            <!-- Precipitation Chart -->
+            <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6">
+                <h3 class="text-lg font-semibold text-white mb-4">🌧️ Precipitation Forecast</h3>
+                <div class="chart-container">
+                    <canvas id="precipitation-chart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Extended Forecast Cards -->
+        <div class="mb-6">
+            <h2 class="text-2xl font-bold text-white mb-4">📅 Daily Forecast</h2>
+            <div id="forecast-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+                <!-- Forecast cards will be populated here -->
+            </div>
+        </div>
+
+        <!-- Historical Data Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            <!-- Historical Weather Lookup -->
+            <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6">
+                <h3 class="text-lg font-semibold text-white mb-4">📚 Historical Weather</h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-white text-sm font-medium mb-2">Select Date:</label>
+                        <input type="date" id="historical-date" 
+                               class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <button id="lookup-historical" class="w-full bg-green-500 hover:bg-green-600 text-white py-2 rounded-lg transition-colors">
+                        <i class="fas fa-search mr-2"></i>Look Up Historical Data
+                    </button>
+                    <div id="historical-results" class="text-white text-sm">
+                        <!-- Historical data will appear here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Climate Comparison -->
+            <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6">
+                <h3 class="text-lg font-semibold text-white mb-4">📊 Climate Comparison</h3>
+                <div id="climate-comparison" class="text-white text-sm space-y-3">
+                    <div class="flex justify-between items-center">
+                        <span>Current Temperature:</span>
+                        <span id="current-temp" class="font-semibold">--°C</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span>30-Year Average:</span>
+                        <span id="avg-temp" class="font-semibold">--°C</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span>Difference:</span>
+                        <span id="temp-diff" class="font-semibold">--°C</span>
+                    </div>
+                    <hr class="border-white border-opacity-30">
+                    <div class="flex justify-between items-center">
+                        <span>Current Precipitation:</span>
+                        <span id="current-precip" class="font-semibold">-- mm</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span>Monthly Average:</span>
+                        <span id="avg-precip" class="font-semibold">-- mm</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hourly Forecast Detail -->
+        <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6">
+            <h3 class="text-lg font-semibold text-white mb-4">⏰ Hourly Forecast (Next 24 Hours)</h3>
+            <div id="hourly-forecast" class="overflow-x-auto">
+                <div class="flex space-x-4 pb-4" style="min-width: 800px;">
+                    <!-- Hourly cards will be populated here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let temperatureChart = null;
+        let precipitationChart = null;
+        let currentLocation = 'New York';
+
+        // Initialize charts
+        function initializeCharts() {
+            // Temperature Chart
+            const tempCtx = document.getElementById('temperature-chart').getContext('2d');
+            temperatureChart = new Chart(tempCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'High Temperature',
+                        data: [],
+                        borderColor: 'rgb(239, 68, 68)',
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        tension: 0.4
+                    }, {
+                        label: 'Low Temperature',
+                        data: [],
+                        borderColor: 'rgb(59, 130, 246)',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: 'white' }
+                        }
+                    },
+                    scales: {
+                        x: { ticks: { color: 'white' } },
+                        y: { 
+                            ticks: { color: 'white' },
+                            title: {
+                                display: true,
+                                text: 'Temperature (°C)',
+                                color: 'white'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Precipitation Chart
+            const precipCtx = document.getElementById('precipitation-chart').getContext('2d');
+            precipitationChart = new Chart(precipCtx, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Precipitation Chance (%)',
+                        data: [],
+                        backgroundColor: 'rgba(59, 130, 246, 0.6)',
+                        borderColor: 'rgb(59, 130, 246)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: 'white' }
+                        }
+                    },
+                    scales: {
+                        x: { ticks: { color: 'white' } },
+                        y: { 
+                            ticks: { color: 'white' },
+                            title: {
+                                display: true,
+                                text: 'Precipitation (%)',
+                                color: 'white'
+                            },
+                            max: 100
+                        }
+                    }
+                }
+            });
+        }
+
+        // Generate mock forecast data
+        function generateForecastData(days) {
+            const forecast = [];
+            const today = new Date();
+            
+            for (let i = 0; i < days; i++) {
+                const date = new Date(today);
+                date.setDate(today.getDate() + i);
+                
+                const baseTemp = 20 + Math.sin(i * 0.5) * 10;
+                const high = baseTemp + Math.random() * 8;
+                const low = baseTemp - Math.random() * 8;
+                
+                const conditions = ['Sunny', 'Partly Cloudy', 'Cloudy', 'Light Rain', 'Heavy Rain', 'Thunderstorms'];
+                const icons = ['☀️', '⛅', '☁️', '🌦️', '🌧️', '⛈️'];
+                const conditionIndex = Math.floor(Math.random() * conditions.length);
+                
+                forecast.push({
+                    date: date,
+                    dayName: date.toLocaleDateString('en', { weekday: 'short' }),
+                    dateString: date.toLocaleDateString('en', { month: 'short', day: 'numeric' }),
+                    high: Math.round(high),
+                    low: Math.round(low),
+                    condition: conditions[conditionIndex],
+                    icon: icons[conditionIndex],
+                    humidity: Math.round(40 + Math.random() * 40),
+                    precipChance: Math.round(Math.random() * 100),
+                    windSpeed: Math.round(5 + Math.random() * 20),
+                    pressure: Math.round(1000 + Math.random() * 50),
+                    uvIndex: Math.round(Math.random() * 11)
+                });
+            }
+            
+            return forecast;
+        }
+
+        // Update forecast display
+        function updateForecast(days) {
+            const forecast = generateForecastData(days);
+            
+            // Update charts
+            updateCharts(forecast);
+            
+            // Update forecast cards
+            updateForecastCards(forecast);
+            
+            // Update hourly forecast
+            updateHourlyForecast();
+            
+            // Update climate comparison
+            updateClimateComparison();
+        }
+
+        function updateCharts(forecast) {
+            const labels = forecast.map(day => day.dateString);
+            const highs = forecast.map(day => day.high);
+            const lows = forecast.map(day => day.low);
+            const precipChances = forecast.map(day => day.precipChance);
+            
+            // Update temperature chart
+            temperatureChart.data.labels = labels;
+            temperatureChart.data.datasets[0].data = highs;
+            temperatureChart.data.datasets[1].data = lows;
+            temperatureChart.update();
+            
+            // Update precipitation chart
+            precipitationChart.data.labels = labels;
+            precipitationChart.data.datasets[0].data = precipChances;
+            precipitationChart.update();
+        }
+
+        function updateForecastCards(forecast) {
+            const container = document.getElementById('forecast-container');
+            container.innerHTML = '';
+            
+            forecast.forEach(day => {
+                const card = document.createElement('div');
+                card.className = 'forecast-card bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-4 text-white cursor-pointer';
+                card.innerHTML = `
+                    <div class="text-center">
+                        <div class="text-sm font-medium">${day.dayName}</div>
+                        <div class="text-xs opacity-80">${day.dateString}</div>
+                        <div class="text-3xl my-2">${day.icon}</div>
+                        <div class="text-sm font-medium">${day.condition}</div>
+                        <div class="flex justify-between mt-2 text-sm">
+                            <span class="font-semibold">${day.high}°</span>
+                            <span class="opacity-80">${day.low}°</span>
+                        </div>
+                        <div class="mt-2 text-xs space-y-1">
+                            <div class="flex justify-between">
+                                <span>💧</span>
+                                <span>${day.precipChance}%</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>💨</span>
+                                <span>${day.windSpeed} km/h</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                card.addEventListener('click', () => showDayDetails(day));
+                container.appendChild(card);
+            });
+        }
+
+        function updateHourlyForecast() {
+            const container = document.getElementById('hourly-forecast').querySelector('.flex');
+            container.innerHTML = '';
+            
+            for (let i = 0; i < 24; i += 3) {
+                const hour = new Date();
+                hour.setHours(hour.getHours() + i);
+                
+                const temp = Math.round(15 + Math.random() * 20);
+                const precipChance = Math.round(Math.random() * 100);
+                const icons = ['☀️', '⛅', '☁️', '🌦️'];
+                const icon = icons[Math.floor(Math.random() * icons.length)];
+                
+                const hourCard = document.createElement('div');
+                hourCard.className = 'bg-white bg-opacity-10 rounded-lg p-3 text-center text-white min-w-0 flex-shrink-0';
+                hourCard.style.minWidth = '80px';
+                hourCard.innerHTML = `
+                    <div class="text-xs">${hour.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>
+                    <div class="text-lg my-1">${icon}</div>
+                    <div class="text-sm font-semibold">${temp}°</div>
+                    <div class="text-xs opacity-80">${precipChance}%</div>
+                `;
+                
+                container.appendChild(hourCard);
+            }
+        }
+
+        function updateClimateComparison() {
+            const currentTemp = Math.round(15 + Math.random() * 20);
+            const avgTemp = Math.round(12 + Math.random() * 16);
+            const diff = currentTemp - avgTemp;
+            
+            document.getElementById('current-temp').textContent = `${currentTemp}°C`;
+            document.getElementById('avg-temp').textContent = `${avgTemp}°C`;
+            document.getElementById('temp-diff').textContent = `${diff > 0 ? '+' : ''}${diff}°C`;
+            document.getElementById('temp-diff').className = `font-semibold ${diff > 0 ? 'text-red-300' : diff < 0 ? 'text-blue-300' : 'text-white'}`;
+            
+            document.getElementById('current-precip').textContent = `${Math.round(Math.random() * 50)} mm`;
+            document.getElementById('avg-precip').textContent = `${Math.round(30 + Math.random() * 40)} mm`;
+        }
+
+        function showDayDetails(day) {
+            alert(`Detailed forecast for ${day.dayName}, ${day.dateString}:\n\n` +
+                  `Temperature: ${day.high}°C / ${day.low}°C\n` +
+                  `Condition: ${day.condition}\n` +
+                  `Precipitation: ${day.precipChance}%\n` +
+                  `Humidity: ${day.humidity}%\n` +
+                  `Wind: ${day.windSpeed} km/h\n` +
+                  `Pressure: ${day.pressure} hPa\n` +
+                  `UV Index: ${day.uvIndex}`);
+        }
+
+        // Event listeners
+        document.getElementById('search-btn').addEventListener('click', function() {
+            const location = document.getElementById('location-input').value;
+            if (location) {
+                currentLocation = location;
+                const days = parseInt(document.getElementById('forecast-period').value);
+                updateForecast(days);
+            }
+        });
+
+        document.getElementById('forecast-period').addEventListener('change', function() {
+            const days = parseInt(this.value);
+            updateForecast(days);
+        });
+
+        document.getElementById('lookup-historical').addEventListener('click', function() {
+            const date = document.getElementById('historical-date').value;
+            if (date) {
+                lookupHistoricalData(date);
+            }
+        });
+
+        function lookupHistoricalData(date) {
+            // Mock historical data
+            const selectedDate = new Date(date);
+            const temp = Math.round(10 + Math.random() * 25);
+            const conditions = ['Sunny', 'Cloudy', 'Rainy', 'Snowy'];
+            const condition = conditions[Math.floor(Math.random() * conditions.length)];
+            
+            document.getElementById('historical-results').innerHTML = `
+                <div class="bg-white bg-opacity-10 rounded-lg p-3 mt-3">
+                    <h4 class="font-semibold mb-2">Weather for ${selectedDate.toLocaleDateString()}</h4>
+                    <div class="space-y-1 text-sm">
+                        <div>Temperature: ${temp}°C</div>
+                        <div>Condition: ${condition}</div>
+                        <div>Humidity: ${Math.round(40 + Math.random() * 40)}%</div>
+                        <div>Precipitation: ${Math.round(Math.random() * 20)} mm</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Initialize everything
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeCharts();
+            updateForecast(10);
+            
+            // Set default location
+            document.getElementById('location-input').value = currentLocation;
+            
+            // Set max date for historical lookup to yesterday
+            const yesterday = new Date();
+            yesterday.setDate(yesterday.getDate() - 1);
+            document.getElementById('historical-date').max = yesterday.toISOString().split('T')[0];
+        });
+    </script>
+</body>
+</html>

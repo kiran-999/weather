@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .glass-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .bg-gradient-dark {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+        }
+        
+        .weather-icon {
+            font-size: 4rem;
+            text-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+        
+        .temperature-display {
+            font-size: 4rem;
+            font-weight: 300;
+            text-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+        }
+        
+        .search-focus:focus {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.5);
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.8s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .loading-spinner {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top: 3px solid white;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .forecast-card-clickable {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .forecast-card-clickable:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3);
+        }
+        
+        .modal-backdrop {
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+        }
+        
+        .modal-content {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(30px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-dark text-white">
+    <!-- Header -->
+    <header class="glass-card sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <i class="fas fa-cloud-sun text-2xl"></i>
+                    <h1 class="text-xl font-bold">WeatherScope</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <nav class="hidden md:flex space-x-4">
+                        <a href="/radar" class="text-sm hover:text-blue-300 transition-colors">
+                            <i class="fas fa-map mr-1"></i>Radar
+                        </a>
+                        <a href="/extended-forecast" class="text-sm hover:text-blue-300 transition-colors">
+                            <i class="fas fa-calendar mr-1"></i>Extended
+                        </a>
+                        <a href="/specialized" class="text-sm hover:text-blue-300 transition-colors">
+                            <i class="fas fa-plane mr-1"></i>Specialized
+                        </a>
+                        <a href="/settings" class="text-sm hover:text-blue-300 transition-colors">
+                            <i class="fas fa-cog mr-1"></i>Settings
+                        </a>
+                    </nav>
+                    <div class="text-right">
+                        <div id="currentDateTime" class="text-sm font-medium"></div>
+                        <span id="userGreeting" class="text-xs opacity-80"></span>
+                    </div>
+                    <button onclick="logout()" class="text-sm hover:text-red-300 transition-colors">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8">
+        <!-- Search Section -->
+        <div class="max-w-2xl mx-auto mb-8">
+            <div class="relative">
+                <input type="text" 
+                       id="citySearch" 
+                       placeholder="Search for a city..." 
+                       class="glass-card search-focus w-full px-6 py-4 pl-12 rounded-2xl text-white placeholder-white/60 border-white/20 transition-all duration-300">
+                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <i class="fas fa-search text-white/60"></i>
+                </div>
+                <button onclick="searchWeather()" 
+                        class="absolute right-2 top-2 bottom-2 px-6 bg-white/20 hover:bg-white/30 rounded-xl transition-all duration-300">
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loadingState" class="hidden text-center py-8">
+            <div class="loading-spinner mx-auto mb-4"></div>
+            <p class="text-white/80">Fetching weather data...</p>
+        </div>
+
+        <!-- Weather Content -->
+        <div id="weatherContent" class="hidden fade-in">
+            <!-- Current Weather Card -->
+            <div class="glass-card rounded-3xl p-8 mb-8 card-hover transition-all duration-300">
+                <div class="grid md:grid-cols-2 gap-8 items-center">
+                    <div class="text-center md:text-left">
+                        <div class="mb-4">
+                            <h2 id="locationName" class="text-2xl font-bold mb-1"></h2>
+                            <p id="countryName" class="text-white/70"></p>
+                        </div>
+                        <div class="flex items-center justify-center md:justify-start space-x-4 mb-4">
+                            <span id="weatherIcon" class="weather-icon"></span>
+                            <span id="currentTemp" class="temperature-display"></span>
+                        </div>
+                        <p id="weatherDescription" class="text-xl text-white/80 capitalize"></p>
+                    </div>
+                    
+                    <!-- Weather Details Grid -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="glass-card rounded-xl p-4 text-center">
+                            <i class="fas fa-thermometer-half text-2xl mb-2 text-blue-300"></i>
+                            <p class="text-sm text-white/70">Feels Like</p>
+                            <p id="feelsLike" class="text-lg font-semibold"></p>
+                        </div>
+                        <div class="glass-card rounded-xl p-4 text-center">
+                            <i class="fas fa-tint text-2xl mb-2 text-blue-300"></i>
+                            <p class="text-sm text-white/70">Humidity</p>
+                            <p id="humidity" class="text-lg font-semibold"></p>
+                        </div>
+                        <div class="glass-card rounded-xl p-4 text-center">
+                            <i class="fas fa-wind text-2xl mb-2 text-blue-300"></i>
+                            <p class="text-sm text-white/70">Wind</p>
+                            <p id="windSpeed" class="text-lg font-semibold"></p>
+                        </div>
+                        <div class="glass-card rounded-xl p-4 text-center">
+                            <i class="fas fa-sun text-2xl mb-2 text-yellow-300"></i>
+                            <p class="text-sm text-white/70">Sunrise</p>
+                            <p id="sunrise" class="text-lg font-semibold"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Air Quality & MinuteCast Section -->
+            <div class="grid md:grid-cols-2 gap-6 mb-8">
+                <!-- Air Quality Index -->
+                <div class="glass-card rounded-3xl p-6">
+                    <h3 class="text-xl font-bold mb-4 flex items-center">
+                        <i class="fas fa-lungs mr-3 text-green-300"></i>
+                        Air Quality Index
+                    </h3>
+                    <div class="text-center mb-4">
+                        <div id="aqiValue" class="text-4xl font-bold mb-2">--</div>
+                        <div id="aqiCategory" class="text-lg font-medium mb-2">Loading...</div>
+                        <div id="aqiColor" class="w-full h-2 rounded-full mb-4"></div>
+                    </div>
+                    <div class="space-y-2 text-sm">
+                        <div class="flex justify-between">
+                            <span>Primary Pollutant:</span>
+                            <span id="primaryPollutant" class="font-semibold">--</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>PM2.5:</span>
+                            <span id="pm25" class="font-semibold">--</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>PM10:</span>
+                            <span id="pm10" class="font-semibold">--</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>O₃:</span>
+                            <span id="o3" class="font-semibold">--</span>
+                        </div>
+                    </div>
+                    <div id="healthMessage" class="mt-4 p-3 bg-white bg-opacity-10 rounded-lg text-sm">
+                        Loading health recommendations...
+                    </div>
+                </div>
+
+                <!-- MinuteCast -->
+                <div class="glass-card rounded-3xl p-6">
+                    <h3 class="text-xl font-bold mb-4 flex items-center">
+                        <i class="fas fa-clock mr-3 text-blue-300"></i>
+                        MinuteCast
+                    </h3>
+                    <div id="minutecastSummary" class="text-center mb-4 p-3 bg-white bg-opacity-10 rounded-lg">
+                        Loading precipitation forecast...
+                    </div>
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-sm">
+                            <span>Next Hour:</span>
+                            <span id="nextHourPrecip" class="font-semibold">--</span>
+                        </div>
+                        <div class="flex justify-between text-sm">
+                            <span>Peak Intensity:</span>
+                            <span id="peakIntensity" class="font-semibold">--</span>
+                        </div>
+                        <div class="flex justify-between text-sm">
+                            <span>Duration:</span>
+                            <span id="precipDuration" class="font-semibold">--</span>
+                        </div>
+                    </div>
+                    <!-- Precipitation Timeline -->
+                    <div class="mt-4">
+                        <div class="text-sm text-white/70 mb-2">Next 60 minutes:</div>
+                        <div id="precipitationTimeline" class="flex space-x-1 h-8">
+                            <!-- Timeline bars will be populated here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5-Day Forecast -->
+            <div class="glass-card rounded-3xl p-8">
+                <h3 class="text-2xl font-bold mb-6 flex items-center">
+                    <i class="fas fa-calendar-alt mr-3"></i>
+                    5-Day Forecast
+                </h3>
+                <div id="forecastContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <!-- Forecast cards will be populated here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Welcome Message -->
+        <div id="welcomeMessage" class="text-center py-16">
+            <div class="glass-card rounded-3xl p-12 max-w-2xl mx-auto">
+                <i class="fas fa-cloud-sun text-6xl mb-6 text-blue-300"></i>
+                <h2 class="text-3xl font-bold mb-4">Welcome to WeatherScope</h2>
+                <p class="text-white/80 text-lg mb-6">Search for any city to get started with real-time weather information and forecasts.</p>
+                <div class="flex flex-wrap justify-center gap-3">
+                    <button onclick="quickSearch('London')" class="glass-card px-4 py-2 rounded-lg hover:bg-white/20 transition-all">London</button>
+                    <button onclick="quickSearch('New York')" class="glass-card px-4 py-2 rounded-lg hover:bg-white/20 transition-all">New York</button>
+                    <button onclick="quickSearch('Tokyo')" class="glass-card px-4 py-2 rounded-lg hover:bg-white/20 transition-all">Tokyo</button>
+                    <button onclick="quickSearch('Mumbai')" class="glass-card px-4 py-2 rounded-lg hover:bg-white/20 transition-all">Mumbai</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Hourly Details Modal -->
+    <div id="hourlyModal" class="fixed inset-0 z-50 hidden">
+        <div class="modal-backdrop absolute inset-0" onclick="closeHourlyModal()"></div>
+        <div class="relative min-h-screen flex items-center justify-center p-4">
+            <div class="modal-content rounded-3xl p-8 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+                <!-- Modal Header -->
+                <div class="flex items-center justify-between mb-6">
+                    <div>
+                        <h3 id="modalDayTitle" class="text-2xl font-bold"></h3>
+                        <p id="modalDayDate" class="text-white/70"></p>
+                    </div>
+                    <button onclick="closeHourlyModal()" class="text-white/60 hover:text-white text-2xl">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+
+                <!-- Temperature Chart -->
+                <div class="glass-card rounded-2xl p-6 mb-6">
+                    <h4 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fas fa-chart-line mr-2"></i>
+                        Hourly Temperature
+                    </h4>
+                    <div class="h-64">
+                        <canvas id="temperatureChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Hourly Details Grid -->
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4" id="hourlyDetailsGrid">
+                    <!-- Hourly cards will be populated here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize the app
+        document.addEventListener('DOMContentLoaded', function() {
+            loadUserData();
+            loadLastSearchedCity();
+            updateDateTime();
+            
+            // Update date and time every second
+            setInterval(updateDateTime, 1000);
+            
+            // Add enter key support for search
+            document.getElementById('citySearch').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    searchWeather();
+                }
+            });
+        });
+
+        function updateDateTime() {
+            const now = new Date();
+            const options = {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: true
+            };
+            
+            const dateTimeString = now.toLocaleDateString('en-US', options);
+            document.getElementById('currentDateTime').textContent = dateTimeString;
+        }
+
+        function loadUserData() {
+            const userData = JSON.parse(localStorage.getItem('weatherAppUser') || '{}');
+            if (userData.username) {
+                document.getElementById('userGreeting').textContent = `Hello, ${userData.username}`;
+            }
+        }
+
+        function loadLastSearchedCity() {
+            const lastCity = localStorage.getItem('lastSearchedCity');
+            if (lastCity) {
+                document.getElementById('citySearch').value = lastCity;
+                performWeatherSearch(lastCity);
+            }
+        }
+
+        function quickSearch(city) {
+            document.getElementById('citySearch').value = city;
+            performWeatherSearch(city);
+        }
+
+        function searchWeather() {
+            const city = document.getElementById('citySearch').value.trim();
+            if (city) {
+                performWeatherSearch(city);
+            }
+        }
+
+        async function performWeatherSearch(city) {
+            showLoading();
+            
+            try {
+                // Save last searched city
+                localStorage.setItem('lastSearchedCity', city);
+                
+                // Fetch current weather
+                const currentWeatherResponse = await fetch(`/api/weather/current?city=${encodeURIComponent(city)}`);
+                const currentWeather = await currentWeatherResponse.json();
+                
+                // Fetch forecast
+                const forecastResponse = await fetch(`/api/weather/forecast?city=${encodeURIComponent(city)}`);
+                const forecast = await forecastResponse.json();
+                
+                displayWeatherData(currentWeather, forecast);
+                
+            } catch (error) {
+                console.error('Error fetching weather data:', error);
+                alert('Error fetching weather data. Please try again.');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function displayWeatherData(weather, forecast) {
+            // Update current weather
+            document.getElementById('locationName').textContent = weather.location;
+            document.getElementById('countryName').textContent = weather.country;
+            document.getElementById('currentTemp').textContent = `${Math.round(weather.temperature)}°C`;
+            document.getElementById('weatherIcon').textContent = weather.icon;
+            document.getElementById('weatherDescription').textContent = weather.description;
+            document.getElementById('feelsLike').textContent = `${Math.round(weather.feelsLike)}°C`;
+            document.getElementById('humidity').textContent = `${weather.humidity}%`;
+            document.getElementById('windSpeed').textContent = `${Math.round(weather.windSpeed)} km/h ${weather.windDirection}`;
+            document.getElementById('sunrise').textContent = weather.sunrise;
+
+            // Update Air Quality Index
+            if (weather.airQuality) {
+                updateAirQuality(weather.airQuality);
+            }
+
+            // Update MinuteCast
+            if (weather.minuteCast) {
+                updateMinuteCast(weather.minuteCast);
+            }
+
+            // Update forecast
+            const forecastContainer = document.getElementById('forecastContainer');
+            forecastContainer.innerHTML = '';
+            
+            forecast.forEach((day, index) => {
+                const forecastCard = document.createElement('div');
+                forecastCard.className = 'glass-card rounded-xl p-4 text-center forecast-card-clickable transition-all duration-300';
+                forecastCard.onclick = () => showHourlyDetails(day);
+                forecastCard.innerHTML = `
+                    <p class="font-semibold mb-2">${day.dayOfWeek}</p>
+                    <p class="text-xs text-white/60 mb-2">${day.date}</p>
+                    <div class="text-2xl mb-2">${day.icon}</div>
+                    <p class="text-sm text-white/70 mb-1">${day.description}</p>
+                    <div class="flex justify-between text-sm mb-2">
+                        <span class="font-semibold">${Math.round(day.highTemp)}°</span>
+                        <span class="text-white/70">${Math.round(day.lowTemp)}°</span>
+                    </div>
+                    <div class="text-xs text-blue-300 flex items-center justify-center">
+                        <i class="fas fa-clock mr-1"></i>
+                        Hourly
+                    </div>
+                `;
+                forecastContainer.appendChild(forecastCard);
+            });
+
+            // Show weather content
+            document.getElementById('welcomeMessage').classList.add('hidden');
+            document.getElementById('weatherContent').classList.remove('hidden');
+        }
+
+        function showLoading() {
+            document.getElementById('loadingState').classList.remove('hidden');
+            document.getElementById('weatherContent').classList.add('hidden');
+            document.getElementById('welcomeMessage').classList.add('hidden');
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingState').classList.add('hidden');
+        }
+
+        function logout() {
+            localStorage.removeItem('weatherAppUser');
+            localStorage.removeItem('lastSearchedCity');
+            window.location.href = '/register';
+        }
+
+        let temperatureChart = null;
+
+        function showHourlyDetails(day) {
+            // Update modal content
+            document.getElementById('modalDayTitle').textContent = day.dayOfWeek;
+            document.getElementById('modalDayDate').textContent = day.date;
+
+            // Create hourly details cards
+            const hourlyGrid = document.getElementById('hourlyDetailsGrid');
+            hourlyGrid.innerHTML = '';
+
+            day.hourlyData.forEach(hour => {
+                const hourCard = document.createElement('div');
+                hourCard.className = 'glass-card rounded-lg p-3 text-center';
+                hourCard.innerHTML = `
+                    <p class="text-sm font-semibold mb-1">${hour.time}</p>
+                    <div class="text-2xl mb-1">${hour.icon}</div>
+                    <p class="text-lg font-bold">${Math.round(hour.temperature)}°C</p>
+                `;
+                hourlyGrid.appendChild(hourCard);
+            });
+
+            // Create temperature chart
+            createTemperatureChart(day.hourlyData);
+
+            // Show modal
+            document.getElementById('hourlyModal').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeHourlyModal() {
+            document.getElementById('hourlyModal').classList.add('hidden');
+            document.body.style.overflow = 'auto';
+            
+            // Destroy existing chart
+            if (temperatureChart) {
+                temperatureChart.destroy();
+                temperatureChart = null;
+            }
+        }
+
+        function createTemperatureChart(hourlyData) {
+            const ctx = document.getElementById('temperatureChart').getContext('2d');
+            
+            // Destroy existing chart if it exists
+            if (temperatureChart) {
+                temperatureChart.destroy();
+            }
+
+            const labels = hourlyData.map(hour => hour.time);
+            const temperatures = hourlyData.map(hour => Math.round(hour.temperature));
+
+            temperatureChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Temperature (°C)',
+                        data: temperatures,
+                        borderColor: 'rgba(74, 144, 226, 1)',
+                        backgroundColor: 'rgba(74, 144, 226, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: 'rgba(255, 255, 255, 1)',
+                        pointBorderColor: 'rgba(74, 144, 226, 1)',
+                        pointBorderWidth: 2,
+                        pointRadius: 6,
+                        pointHoverRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)'
+                            },
+                            ticks: {
+                                color: 'rgba(255, 255, 255, 0.8)',
+                                callback: function(value) {
+                                    return value + '°C';
+                                }
+                            }
+                        },
+                        x: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)'
+                            },
+                            ticks: {
+                                color: 'rgba(255, 255, 255, 0.8)'
+                            }
+                        }
+                    },
+                    elements: {
+                        point: {
+                            hoverBackgroundColor: 'rgba(255, 255, 255, 1)'
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateAirQuality(airQuality) {
+            document.getElementById('aqiValue').textContent = airQuality.aqi;
+            document.getElementById('aqiCategory').textContent = airQuality.category;
+            document.getElementById('primaryPollutant').textContent = airQuality.primaryPollutant;
+            document.getElementById('healthMessage').textContent = airQuality.healthMessage;
+
+            // Set AQI color bar
+            const aqiColorBar = document.getElementById('aqiColor');
+            aqiColorBar.style.backgroundColor = getAQIColor(airQuality.category);
+
+            // Update pollutant values if available
+            if (airQuality.pollutants) {
+                document.getElementById('pm25').textContent = `${airQuality.pollutants['PM2.5']?.toFixed(1) || '--'} μg/m³`;
+                document.getElementById('pm10').textContent = `${airQuality.pollutants['PM10']?.toFixed(1) || '--'} μg/m³`;
+                document.getElementById('o3').textContent = `${airQuality.pollutants['O3']?.toFixed(1) || '--'} μg/m³`;
+            }
+        }
+
+        function getAQIColor(category) {
+            switch (category.toLowerCase()) {
+                case 'good': return '#00E400';
+                case 'moderate': return '#FFFF00';
+                case 'unhealthy for sensitive groups': return '#FF7E00';
+                case 'unhealthy': return '#FF0000';
+                case 'very unhealthy': return '#8F3F97';
+                case 'hazardous': return '#7E0023';
+                default: return '#808080';
+            }
+        }
+
+        function updateMinuteCast(minuteCast) {
+            document.getElementById('minutecastSummary').textContent = minuteCast.summary;
+
+            // Calculate statistics from minute data
+            if (minuteCast.minuteData && minuteCast.minuteData.length > 0) {
+                const maxIntensity = Math.max(...minuteCast.minuteData.map(d => d.precipitationIntensity));
+                const avgProbability = minuteCast.minuteData.reduce((sum, d) => sum + d.precipitationProbability, 0) / minuteCast.minuteData.length;
+                
+                // Find duration of precipitation
+                const precipMinutes = minuteCast.minuteData.filter(d => d.precipitationIntensity > 0).length;
+                
+                document.getElementById('nextHourPrecip').textContent = `${Math.round(avgProbability)}%`;
+                document.getElementById('peakIntensity').textContent = `${maxIntensity.toFixed(1)} mm/h`;
+                document.getElementById('precipDuration').textContent = precipMinutes > 0 ? `${precipMinutes} min` : 'None';
+
+                // Create precipitation timeline
+                updatePrecipitationTimeline(minuteCast.minuteData);
+            }
+        }
+
+        function updatePrecipitationTimeline(minuteData) {
+            const timeline = document.getElementById('precipitationTimeline');
+            timeline.innerHTML = '';
+
+            // Show every 5 minutes for 60 minutes (12 bars)
+            for (let i = 0; i < 60; i += 5) {
+                const dataPoint = minuteData[i];
+                if (dataPoint) {
+                    const bar = document.createElement('div');
+                    bar.className = 'flex-1 rounded-sm';
+                    
+                    // Set height based on precipitation intensity
+                    const intensity = dataPoint.precipitationIntensity;
+                    const height = Math.max(2, (intensity / 5) * 100); // Scale to percentage
+                    
+                    bar.style.height = `${Math.min(height, 100)}%`;
+                    bar.style.backgroundColor = intensity > 0 ? '#3B82F6' : '#374151';
+                    bar.style.opacity = intensity > 0 ? '0.8' : '0.3';
+                    bar.title = `${i}-${i+5} min: ${intensity.toFixed(1)} mm/h`;
+                    
+                    timeline.appendChild(bar);
+                }
+            }
+        }
+    </script>
+</body>
+</html>

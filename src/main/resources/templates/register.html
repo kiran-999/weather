@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather App - Register</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .bg-gradient-weather {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .floating-animation {
+            animation: float 6s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-20px); }
+        }
+        
+        .slide-in {
+            animation: slideIn 1s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .input-focus:focus {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.5);
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+        }
+        
+        .btn-hover:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-weather overflow-hidden">
+    <!-- Background Image Overlay -->
+    <div class="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-30" 
+         style="background-image: url('https://images.unsplash.com/photo-1559827260-dc66d52bef19?ixlib=rb-4.0.3&auto=format&fit=crop&w=2070&q=80');">
+    </div>
+    
+    <!-- Floating Weather Icons -->
+    <div class="absolute top-20 left-10 text-white text-4xl floating-animation opacity-20">
+        <i class="fas fa-cloud"></i>
+    </div>
+    <div class="absolute top-40 right-20 text-white text-3xl floating-animation opacity-20" style="animation-delay: 2s;">
+        <i class="fas fa-sun"></i>
+    </div>
+    <div class="absolute bottom-40 left-20 text-white text-5xl floating-animation opacity-20" style="animation-delay: 4s;">
+        <i class="fas fa-bolt"></i>
+    </div>
+    
+    <!-- Main Container -->
+    <div class="relative min-h-screen flex items-center justify-center p-4">
+        <div class="glass-effect rounded-3xl p-8 w-full max-w-md slide-in shadow-2xl">
+            <!-- Logo/Header -->
+            <div class="text-center mb-8">
+                <div class="text-6xl mb-4">
+                    <i class="fas fa-cloud-sun text-white"></i>
+                </div>
+                <h1 class="text-3xl font-bold text-white mb-2">WeatherScope</h1>
+                <p class="text-white/80 text-sm">Your personal weather companion</p>
+            </div>
+            
+            <!-- Registration Form -->
+            <form id="registerForm" class="space-y-6">
+                <div class="space-y-4">
+                    <!-- Username Input -->
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fas fa-user text-white/60"></i>
+                        </div>
+                        <input type="text" 
+                               id="username" 
+                               name="username" 
+                               required
+                               class="glass-effect input-focus w-full pl-10 pr-4 py-3 rounded-xl text-white placeholder-white/60 border-white/20 transition-all duration-300"
+                               placeholder="Enter your username">
+                    </div>
+                    
+                    <!-- Email Input -->
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fas fa-envelope text-white/60"></i>
+                        </div>
+                        <input type="email" 
+                               id="email" 
+                               name="email" 
+                               required
+                               class="glass-effect input-focus w-full pl-10 pr-4 py-3 rounded-xl text-white placeholder-white/60 border-white/20 transition-all duration-300"
+                               placeholder="Enter your email">
+                    </div>
+                    
+                    <!-- Password Input -->
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fas fa-lock text-white/60"></i>
+                        </div>
+                        <input type="password" 
+                               id="password" 
+                               name="password" 
+                               required
+                               class="glass-effect input-focus w-full pl-10 pr-4 py-3 rounded-xl text-white placeholder-white/60 border-white/20 transition-all duration-300"
+                               placeholder="Create a password">
+                    </div>
+                </div>
+                
+                <!-- Submit Button -->
+                <button type="submit" 
+                        class="glass-effect btn-hover w-full py-3 px-6 rounded-xl text-white font-semibold transition-all duration-300 border-white/20">
+                    <i class="fas fa-arrow-right mr-2"></i>
+                    Get Started
+                </button>
+            </form>
+            
+            <!-- Footer -->
+            <div class="text-center mt-6">
+                <p class="text-white/60 text-xs">
+                    Already have an account? 
+                    <a href="#" class="text-white hover:underline">Sign in</a>
+                </p>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        document.getElementById('registerForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const username = document.getElementById('username').value;
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            
+            if (username && email && password) {
+                // Store user data in localStorage
+                localStorage.setItem('weatherAppUser', JSON.stringify({
+                    username: username,
+                    email: email,
+                    registeredAt: new Date().toISOString()
+                }));
+                
+                // Redirect to loading page
+                window.location.href = '/loading';
+            }
+        });
+    </script>
+</body>
+</html>

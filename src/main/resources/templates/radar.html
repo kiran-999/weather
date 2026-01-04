@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Radar & Maps - Weather App</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        #map { height: 70vh; }
+        .layer-control { z-index: 1000; }
+        .time-slider { z-index: 1000; }
+        .radar-controls { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-400 via-purple-500 to-pink-500 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg border-b border-white border-opacity-20">
+        <div class="container mx-auto px-4 py-3">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center space-x-4">
+                    <h1 class="text-2xl font-bold text-white">🗺️ Interactive Radar</h1>
+                </div>
+                <div class="flex space-x-4">
+                    <a href="/dashboard" class="text-white hover:text-blue-200 transition-colors">
+                        <i class="fas fa-home mr-2"></i>Dashboard
+                    </a>
+                    <a href="/extended-forecast" class="text-white hover:text-blue-200 transition-colors">
+                        <i class="fas fa-calendar mr-2"></i>Extended Forecast
+                    </a>
+                    <a href="/specialized" class="text-white hover:text-blue-200 transition-colors">
+                        <i class="fas fa-plane mr-2"></i>Specialized
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 py-6">
+        <!-- Map Controls -->
+        <div class="mb-4 radar-controls rounded-lg p-4">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <!-- Layer Controls -->
+                <div class="flex flex-wrap gap-2">
+                    <h3 class="text-lg font-semibold text-gray-800 mr-4">Map Layers:</h3>
+                    <label class="flex items-center space-x-2">
+                        <input type="checkbox" id="precipitation-layer" checked class="form-checkbox text-blue-500">
+                        <span class="text-sm">🌧️ Precipitation</span>
+                    </label>
+                    <label class="flex items-center space-x-2">
+                        <input type="checkbox" id="temperature-layer" class="form-checkbox text-red-500">
+                        <span class="text-sm">🌡️ Temperature</span>
+                    </label>
+                    <label class="flex items-center space-x-2">
+                        <input type="checkbox" id="wind-layer" class="form-checkbox text-green-500">
+                        <span class="text-sm">💨 Wind</span>
+                    </label>
+                    <label class="flex items-center space-x-2">
+                        <input type="checkbox" id="cloud-layer" class="form-checkbox text-gray-500">
+                        <span class="text-sm">☁️ Clouds</span>
+                    </label>
+                </div>
+                
+                <!-- Animation Controls -->
+                <div class="flex items-center space-x-4">
+                    <button id="play-animation" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition-colors">
+                        <i class="fas fa-play mr-2"></i>Play Animation
+                    </button>
+                    <button id="pause-animation" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg transition-colors" disabled>
+                        <i class="fas fa-pause mr-2"></i>Pause
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Time Slider -->
+            <div class="mt-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Time Control (Past 6 hours to Future 6 hours)</label>
+                <div class="flex items-center space-x-4">
+                    <span class="text-sm text-gray-600">-6h</span>
+                    <input type="range" id="time-slider" min="-6" max="6" value="0" step="0.25" 
+                           class="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                    <span class="text-sm text-gray-600">+6h</span>
+                </div>
+                <div class="text-center mt-2">
+                    <span id="current-time" class="text-sm font-medium text-gray-700">Current Time</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Map Container -->
+        <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+            <div id="map" class="w-full"></div>
+        </div>
+
+        <!-- Weather Information Panel -->
+        <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Current Conditions -->
+            <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6 text-white">
+                <h3 class="text-lg font-semibold mb-4">📍 Current Location</h3>
+                <div id="location-weather">
+                    <p class="text-sm opacity-80">Click on the map to get weather data for any location</p>
+                </div>
+            </div>
+
+            <!-- Severe Weather Alerts -->
+            <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6 text-white">
+                <h3 class="text-lg font-semibold mb-4">⚠️ Weather Alerts</h3>
+                <div id="weather-alerts">
+                    <div class="text-sm opacity-80">No active weather alerts</div>
+                </div>
+            </div>
+
+            <!-- Radar Statistics -->
+            <div class="bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-lg p-6 text-white">
+                <h3 class="text-lg font-semibold mb-4">📊 Radar Stats</h3>
+                <div id="radar-stats">
+                    <div class="space-y-2 text-sm">
+                        <div class="flex justify-between">
+                            <span>Max Precipitation:</span>
+                            <span id="max-precip">--</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Coverage Area:</span>
+                            <span id="coverage-area">--</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Last Updated:</span>
+                            <span id="last-updated">--</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Initialize map
+        const map = L.map('map').setView([40.7128, -74.0060], 8); // Default to New York
+
+        // Add base tile layer
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Weather layers
+        const weatherLayers = {
+            precipitation: null,
+            temperature: null,
+            wind: null,
+            clouds: null
+        };
+
+        // Animation variables
+        let animationInterval = null;
+        let currentFrame = 0;
+        const totalFrames = 96; // 12 hours (-6 to +6) * 8 frames per hour
+
+        // Initialize weather layers
+        function initializeWeatherLayers() {
+            // Precipitation layer
+            weatherLayers.precipitation = L.tileLayer('https://tile.openweathermap.org/map/precipitation_new/{z}/{x}/{y}.png?appid=YOUR_API_KEY', {
+                attribution: 'Weather data © OpenWeatherMap',
+                opacity: 0.6
+            });
+
+            // Temperature layer
+            weatherLayers.temperature = L.tileLayer('https://tile.openweathermap.org/map/temp_new/{z}/{x}/{y}.png?appid=YOUR_API_KEY', {
+                attribution: 'Weather data © OpenWeatherMap',
+                opacity: 0.6
+            });
+
+            // Wind layer
+            weatherLayers.wind = L.tileLayer('https://tile.openweathermap.org/map/wind_new/{z}/{x}/{y}.png?appid=YOUR_API_KEY', {
+                attribution: 'Weather data © OpenWeatherMap',
+                opacity: 0.6
+            });
+
+            // Clouds layer
+            weatherLayers.clouds = L.tileLayer('https://tile.openweathermap.org/map/clouds_new/{z}/{x}/{y}.png?appid=YOUR_API_KEY', {
+                attribution: 'Weather data © OpenWeatherMap',
+                opacity: 0.5
+            });
+
+            // Add event listeners for layer controls
+            document.getElementById('precipitation-layer').addEventListener('change', function() {
+                toggleLayer('precipitation', this.checked);
+            });
+
+            document.getElementById('temperature-layer').addEventListener('change', function() {
+                toggleLayer('temperature', this.checked);
+            });
+
+            document.getElementById('wind-layer').addEventListener('change', function() {
+                toggleLayer('wind', this.checked);
+            });
+
+            document.getElementById('cloud-layer').addEventListener('change', function() {
+                toggleLayer('clouds', this.checked);
+            });
+
+            // Initially show precipitation layer
+            toggleLayer('precipitation', true);
+        }
+
+        function toggleLayer(layerName, show) {
+            if (show && weatherLayers[layerName]) {
+                map.addLayer(weatherLayers[layerName]);
+            } else if (weatherLayers[layerName]) {
+                map.removeLayer(weatherLayers[layerName]);
+            }
+        }
+
+        // Animation controls
+        document.getElementById('play-animation').addEventListener('click', function() {
+            startAnimation();
+        });
+
+        document.getElementById('pause-animation').addEventListener('click', function() {
+            stopAnimation();
+        });
+
+        function startAnimation() {
+            if (animationInterval) return;
+            
+            document.getElementById('play-animation').disabled = true;
+            document.getElementById('pause-animation').disabled = false;
+            
+            animationInterval = setInterval(() => {
+                currentFrame = (currentFrame + 1) % totalFrames;
+                updateTimeSlider();
+                updateRadarFrame();
+            }, 200);
+        }
+
+        function stopAnimation() {
+            if (animationInterval) {
+                clearInterval(animationInterval);
+                animationInterval = null;
+            }
+            
+            document.getElementById('play-animation').disabled = false;
+            document.getElementById('pause-animation').disabled = true;
+        }
+
+        function updateTimeSlider() {
+            const timeValue = (currentFrame / 8) - 6; // Convert frame to hours
+            document.getElementById('time-slider').value = timeValue;
+            updateTimeDisplay(timeValue);
+        }
+
+        function updateTimeDisplay(hours) {
+            const now = new Date();
+            const targetTime = new Date(now.getTime() + (hours * 60 * 60 * 1000));
+            const timeString = targetTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            
+            if (hours < 0) {
+                document.getElementById('current-time').textContent = `${timeString} (${Math.abs(hours)}h ago)`;
+            } else if (hours > 0) {
+                document.getElementById('current-time').textContent = `${timeString} (${hours}h forecast)`;
+            } else {
+                document.getElementById('current-time').textContent = `${timeString} (Current)`;
+            }
+        }
+
+        function updateRadarFrame() {
+            // Update radar layers with new timestamp
+            // This would typically fetch new data from your API
+            updateRadarStats();
+        }
+
+        function updateRadarStats() {
+            document.getElementById('max-precip').textContent = (Math.random() * 10).toFixed(1) + ' mm/h';
+            document.getElementById('coverage-area').textContent = (Math.random() * 50 + 10).toFixed(0) + '%';
+            document.getElementById('last-updated').textContent = new Date().toLocaleTimeString();
+        }
+
+        // Time slider control
+        document.getElementById('time-slider').addEventListener('input', function() {
+            const hours = parseFloat(this.value);
+            updateTimeDisplay(hours);
+            // Update radar frame based on slider position
+            currentFrame = Math.round((hours + 6) * 8);
+            updateRadarFrame();
+        });
+
+        // Map click handler
+        map.on('click', function(e) {
+            const lat = e.latlng.lat.toFixed(4);
+            const lng = e.latlng.lng.toFixed(4);
+            
+            // Fetch weather data for clicked location
+            fetchLocationWeather(lat, lng);
+            
+            // Add marker
+            L.marker([lat, lng]).addTo(map)
+                .bindPopup(`📍 Weather data for ${lat}, ${lng}`)
+                .openPopup();
+        });
+
+        function fetchLocationWeather(lat, lng) {
+            // Mock weather data - replace with actual API call
+            const mockWeather = {
+                temperature: Math.round(Math.random() * 30 + 5),
+                condition: ['Sunny', 'Cloudy', 'Rainy', 'Partly Cloudy'][Math.floor(Math.random() * 4)],
+                humidity: Math.round(Math.random() * 100),
+                windSpeed: Math.round(Math.random() * 20)
+            };
+
+            document.getElementById('location-weather').innerHTML = `
+                <div class="space-y-2 text-sm">
+                    <div class="flex justify-between">
+                        <span>Temperature:</span>
+                        <span>${mockWeather.temperature}°C</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>Condition:</span>
+                        <span>${mockWeather.condition}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>Humidity:</span>
+                        <span>${mockWeather.humidity}%</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>Wind Speed:</span>
+                        <span>${mockWeather.windSpeed} km/h</span>
+                    </div>
+                    <div class="text-xs opacity-60 mt-2">
+                        Coordinates: ${lat}, ${lng}
+                    </div>
+                </div>
+            `;
+        }
+
+        // Initialize everything
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeWeatherLayers();
+            updateTimeDisplay(0);
+            updateRadarStats();
+            
+            // Set initial location to user's location if available
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    map.setView([lat, lng], 10);
+                    fetchLocationWeather(lat, lng);
+                });
+            }
+        });
+    </script>
+</body>
+</html>
