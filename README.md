@@ -34,7 +34,8 @@ A beautiful, responsive weather application built with Java Spring Boot backend 
 
 1. **Navigate to project directory**:
    ```bash
-   cd "c:/Users/neha zarande/Desktop/weather"
+   cd D:\weather
+
    ```
 
 2. **Run with Maven**:
@@ -137,6 +138,34 @@ To integrate with a real weather service:
 - **Input Validation**: Server-side validation for all inputs
 - **CORS Configuration**: Proper cross-origin resource sharing
 - **XSS Protection**: HTML escaping and sanitization
+
+
+##🧪 Testing
+
+- APIs can be tested using Postman or browser
+- UI pages can be accessed directly via browser
+
+
+📌 Future Enhancements
+
+-Real-time weather API integration
+-User authentication
+-Responsive UI
+-Database integration
+-Deployment on cloud (AWS / Render / Railway)
+
+##Screenshots
+<img width="1917" height="819" alt="weather1" src="https://github.com/user-attachments/assets/2098162b-b622-44de-8a7a-8f4a1612c865" />
+<img width="1909" height="809" alt="weather2" src="https://github.com/user-attachments/assets/01fef55b-ceb9-443b-8409-669cd3462fc0" />
+<img width="1894" height="827" alt="weather3" src="https://github.com/user-attachments/assets/ae416264-030c-4640-bfd3-649d6ac57c0a" />
+<img width="1900" height="819" alt="weather4" src="https://github.com/user-attachments/assets/b52c423b-805b-42bf-8cd3-748cf2802c44" />
+<img width="1891" height="803" alt="weather5" src="https://github.com/user-attachments/assets/ba243c40-b31c-4b30-87ce-ef0f986cd4a1" />
+<img width="1889" height="808" alt="weather6" src="https://github.com/user-attachments/assets/ea825730-ce7f-42de-8152-8a5075fcf710" />
+<img width="1885" height="824" alt="weather7" src="https://github.com/user-attachments/assets/3b51abce-3e58-4633-8a48-43a7da446fa9" />
+<img width="1880" height="811" alt="weather8" src="https://github.com/user-attachments/assets/4b3f60c1-945a-4131-989a-39e1dcee7a13" />
+<img width="1885" height="817" alt="weather9" src="https://github.com/user-attachments/assets/15f6a66f-70cf-4b0b-b2b8-34ee7cdc2323" />
+
+
 
 ---
 
